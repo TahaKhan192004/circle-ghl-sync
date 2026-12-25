@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   try {
     const data = await fetchMembersPage({ page, perPage });
     const summary = await tagMembers(data.records);
+    for (const e of summary.errors) console.error("[backfill] member failed:", JSON.stringify(e));
 
     const nextUrl = data.has_next_page
       ? `/api/backfill?secret=YOUR_SECRET&page=${page + 1}&per_page=${perPage}`

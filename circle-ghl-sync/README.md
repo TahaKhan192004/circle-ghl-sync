@@ -89,8 +89,9 @@ Logs are in Vercel > your project > Logs. Emails are masked there (`j***@example
 | `Circle returned 401 ... The API token is invalid` | Wrong token type. Use an **Admin V2** token. The code sends `Authorization: Bearer <token>`. |
 | `Circle returned 403` | The token's admin lost admin rights, or the plan has no Admin API access. |
 | `GHL ... returned 401` | Wrong or expired Private Integration token. |
-| `GHL ... returned 403` | Add the `contacts.write` scope to the integration. |
-| `GHL ... returned 422` | A `locationId` was sent. It should not be, this code never sends one. If you changed the code, remove it. |
+| `GHL ... returned 403 ... token does not have access to this location` | The token is not tied to the sub-account that holds your contacts. Best fix: create the Private Integration inside that sub-account (sub-account Settings > Private Integrations) and use that token. Other fix: to keep an agency-level token, set `GHL_LOCATION_ID` to the sub-account's Location ID. |
+| `GHL ... returned 403` (other message) | Add the `contacts.write` scope to the integration. |
+| `GHL ... returned 422` | With a sub-account token, `GHL_LOCATION_ID` must be empty (GHL rejects it). With an agency token it must be set. |
 | Duplicate contacts in GHL | The email someone used in Circle differs from the one on their GHL contact. The upsert matches on email, so a different email makes a new contact. |
 | Nobody gets tagged, no errors | Check `CIRCLE_ORDER`. Run `/api/circle-check`. |
 
@@ -105,7 +106,7 @@ npm test                     # mocked tests, no real API calls
 
 ## Notes on the GHL calls
 
-- `POST /contacts/upsert` finds or creates by email. It is sent without `locationId` (a Private Integration token already knows the location) and without `tags` (upsert would replace the contact's existing tags).
+- `POST /contacts/upsert` finds or creates by email. It is sent without `locationId` unless `GHL_LOCATION_ID` is set for an agency-level token, and always without `tags` (upsert would replace the contact's existing tags).
 - `POST /contacts/{id}/tags` only adds. Existing tags stay. GHL creates the tag if it does not exist yet.
 - 429 and 5xx responses are retried up to 4 times with backoff.
 - Version header is `2021-07-28`. Override with `GHL_API_VERSION` if GHL asks for another.

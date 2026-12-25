@@ -58,7 +58,8 @@ export type UpsertResult = { id: string; tags: string[]; isNew: boolean };
 /**
  * Find-or-create a contact by email.
  * Notes on the GHL upsert endpoint:
- *  - with a Private Integration token, do NOT send locationId (GHL answers 422)
+ *  - with a sub-account token do NOT send locationId (GHL answers 422); with an agency-level token
+ *    locationId IS required, so set GHL_LOCATION_ID
  *  - do NOT send "tags": upsert replaces the tag list, so we add the tag in a separate call
  */
 export async function upsertContact(input: {
@@ -69,6 +70,8 @@ export async function upsertContact(input: {
   const body: Record<string, string> = { email: input.email, source: "Circle community" };
   if (input.firstName) body.firstName = input.firstName;
   if (input.lastName) body.lastName = input.lastName;
+  const locationId = process.env.GHL_LOCATION_ID?.trim();
+  if (locationId) body.locationId = locationId;
 
   const data = await ghl("/contacts/upsert", { method: "POST", body });
   const contact = data?.contact;
