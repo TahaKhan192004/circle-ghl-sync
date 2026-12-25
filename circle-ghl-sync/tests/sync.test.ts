@@ -77,6 +77,7 @@ beforeEach(() => {
   delete process.env.LATEST_COUNT;
   delete process.env.GHL_TAG;
   delete process.env.CIRCLE_EXTRA_QUERY;
+  delete process.env.GHL_LOCATION_ID;
 });
 
 afterEach(() => {
@@ -209,6 +210,33 @@ test("oldest_first: reads the last page, tops up from the page before when it is
   assert.equal(result.circleCalls, 3);
   assert.equal(result.fetched, 3);
   assert.deepEqual(Object.keys(contacts).sort(), ["m5@example.com", "m6@example.com", "m7@example.com"]);
+});
+
+test("GHL_LOCATION_ID set: locationId is sent on upsert only; unset: never sent", async () => {
+  const page = {
+    page: 1, per_page: 25, has_next_page: false, count: 1, page_count: 1,
+    records: [member(1, "a@example.com", "2026-12-01T00:00:00Z")],
+  };
+  const upsertBodies: any[] = [];
+  globalThis.fetch = (async (input: any, init: any = {}) => {
+    const url = String(input);
+    const method = (init.method ?? "GET").toUpperCase();
+    if (url.includes("community_members")) return json(page);
+    if (method === "POST" && url.includes("/contacts/upsert")) {
+      upsertBodies.push(JSON.parse(init.body));
+      return json({ new: true, contact: { id: "c1", tags: [] } });
+    }
+    return json({ tags: ["joined-community"] });
+  }) as typeof fetch;
+
+  process.env.GHL_LOCATION_ID = "loc_123";
+  await runSync();
+  assert.equal(upsertBodies[0].locationId, "loc_123");
+
+  _resetHandledForTests();
+  delete process.env.GHL_LOCATION_ID;
+  await runSync();
+  assert.equal(upsertBodies[1].locationId, undefined);
 });
 
 test("auth: bearer header, x-cron-secret and ?secret all work; wrong or missing fail", () => {

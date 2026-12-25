@@ -15,6 +15,7 @@ export async function GET(req: Request) {
   try {
     const result = await runSync();
     console.log("[sync]", JSON.stringify({ ...result, errors: result.errors.length }));
+    for (const e of result.errors) console.error("[sync] member failed:", JSON.stringify(e));
     return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (err) {
     const message = (err as Error).message;
