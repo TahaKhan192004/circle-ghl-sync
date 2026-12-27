@@ -53,7 +53,10 @@ function clean(message: string, email: string): string {
 const alreadyInGroup = (e: unknown) =>
   e instanceof CircleHttpError && (e.status === 422 || e.status === 409) && /already/i.test(e.message);
 
-const notAMember = (e: unknown) => e instanceof CircleHttpError && e.status === 422;
+// Circle answers 422 "Invalid member identifier" in its docs, but a real email with no account at all
+// gets 404 "Missing record: user". Both mean "not a community member yet". A missing group says something else.
+const notAMember = (e: unknown) =>
+  e instanceof CircleHttpError && (e.status === 422 || (e.status === 404 && /missing record:\s*(user|community_member|member)/i.test(e.message)));
 
 function fail(e: unknown, step: InviteStep, email: string, group: AccessGroup, extra = ""): never {
   if (e instanceof CircleHttpError) {

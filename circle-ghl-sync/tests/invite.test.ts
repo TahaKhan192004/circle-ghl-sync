@@ -91,6 +91,13 @@ test("new person: second add returns 422 once, then 201: retried, 4 calls", asyn
   assert.equal(json.circleCalls, 4);
 });
 
+test("Circle answers 404 Missing record: user for an email with no account: treated as new person", async () => {
+  installFetch({ [ADD]: [[404, { message: "Missing record: user" }], ok()], [CREATE]: [ok()] });
+  const json = await (await invite(req({ email: "new@example.com" }))).json();
+  assert.equal(json.status, "invited");
+  assert.equal(json.circleCalls, 3);
+});
+
 test("already in the group: already_had_access and create is never called", async () => {
   installFetch({ [ADD]: [[422, { message: "Member is already in this access group" }]], [CREATE]: [ok()] });
   const res = await invite(req({ email: "jane@example.com" }));
