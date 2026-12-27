@@ -13,7 +13,36 @@ All of them need your `CRON_SECRET` (header `Authorization: Bearer <secret>`, or
 | `/api/sync` | The scheduled job. Newest 25 members, upsert and tag in GHL. | 1 |
 | `/api/circle-check` | Run once. Tells you whether Circle lists newest first. | 1 |
 | `/api/backfill?page=1` | One-off. Tags everyone already in the community, one page per request. | 1 per page |
-| `/api/health` | Shows which env vars are set. | 0 |
+| `/api/health` | Shows which env vars are set. With `?check=access` it also reads each configured access group. | 0 (1 per group with `check=access`) |
+| `POST /api/invite` | Gives an email access to a Circle access group (AI Fluent). See below. | 1 to 4 |
+| `POST /api/revoke` | Removes an email from the access group (refunds). | 1 |
+
+`/api/invite` and `/api/revoke` use `INVITE_SECRET` instead (they fall back to `CRON_SECRET` when it is empty).
+
+## Give someone AI Fluent access: POST /api/invite
+
+```
+POST /api/invite
+Authorization: Bearer <INVITE_SECRET>
+{ "email": "jane@example.com", "name": "Jane (optional)", "group": "ai-fluent" }
+```
+
+It adds the email to the Circle access group "ai fluent paid" (id 184536), which unlocks every AI Fluent space. If the person has no Circle account yet, it creates one and Circle sends its invitation email. `email`, `group` and `name` can come as a JSON body, a form body or a query string.
+
+| Result | Meaning | Circle calls |
+|---|---|---|
+| `status: "added"` | Already in the community, now in the group. | 1 |
+| `status: "invited"` | New person: created, invited and added. | 3 (4 if Circle was slow to show the new member) |
+| `status: "already_had_access"` | Was already in the group. | 1 |
+| 400 | Bad email, unknown group, bad JSON. | 0 |
+| 401 | Wrong or missing secret. | 0 |
+| 502 | Circle failed. `step` is `add`, `create` or `add_after_create`. | 1 to 4 |
+
+Only groups listed in `ACCESS_GROUPS` can be granted. Every response for a known group includes `fallback_invite_url`. Emails in responses and logs are masked.
+
+GHL setup: a workflow triggered by the AI Fluent purchase, action **Custom Webhook**, method POST, URL `https://<app>.vercel.app/api/invite`, header `Authorization: Bearer <INVITE_SECRET>`, JSON body `{"email":"{{contact.email}}","name":"{{contact.name}}","group":"ai-fluent"}`. Follow it with an action that adds a tag such as `ai-fluent-access`. Optionally, if the webhook fails, email the contact the `fallback_invite_url`.
+
+After deploying, open `/api/health?check=access&secret=...` once. It should show "ai fluent paid", status `active`.
 
 ## 1. Get the two tokens
 
